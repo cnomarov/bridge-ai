@@ -1,188 +1,130 @@
 # Bridge
 
-CLI-оркестратор для диалога между AI-агентами (Claude Code + OpenAI Codex).
+CLI orchestrator for AI-to-AI dialogue between Claude Code and OpenAI Codex.
 
-## Требования
+## Requirements
 
 - Python 3.10+
 - [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) (`claude`)
 - [OpenAI Codex CLI](https://github.com/openai/codex) (`codex`)
 
-## Быстрый старт
+## Quick start
 
 ```bash
-# Агенты общаются друг с другом
-python -m bridge auto "Микросервисы vs монолит"
+# Install globally
+pip install -e .
 
-# Ты управляешь диалогом
-python -m bridge chat
+# Agents talk to each other
+bridge auto "Microservices vs monolith"
+
+# You direct the conversation
+bridge chat
 ```
 
-## Режимы
+## Modes
 
-### `auto` — автономный диалог
+### `auto` — autonomous dialogue
 
-Агенты по очереди отвечают друг другу на заданную тему.
-Каждый видит полную историю и строит аргументацию поверх сказанного.
+Agents take turns responding to each other on a given topic.
+Each sees the full history and builds on previous arguments.
 
 ```
-python -m bridge auto "тема" [опции]
+bridge auto "topic" [options]
 ```
 
-| Опция | По умолчанию | Описание |
-|-------|-------------|----------|
-| `-r`, `--rounds` | `5` | Количество раундов (2 реплики в каждом) |
-| `-o`, `--output` | авто | Путь к файлу результата (см. [Сохранение](#сохранение-результатов)) |
-| `--timeout` | `300` | Таймаут на одну реплику (секунды) |
-| `--first` | `claude` | Кто начинает: `claude` или `codex` |
+| Option | Default | Description |
+|--------|---------|-------------|
+| `-r`, `--rounds` | `5` | Number of rounds (2 replies each) |
+| `-o`, `--output` | auto | Output file path |
+| `--timeout` | `300` | Timeout per reply (seconds) |
+| `--first` | `claude` | Who goes first: `claude` or `codex` |
 
-Примеры:
+Examples:
 
 ```bash
-# 3 раунда, Codex начинает
-python -m bridge auto "Rust vs Go для бэкенда" -r 3 --first codex
+# 3 rounds, Codex starts
+bridge auto "Rust vs Go for backends" -r 3 --first codex
 
-# Сохранить в конкретный файл
-python -m bridge auto "тема" -o my-debate.md
+# Save to a specific file
+bridge auto "topic" -o my-debate.md
 ```
 
-### `chat` — интерактивный чат
+### `chat` — interactive chat
 
-Ты пишешь сообщения, обращаясь к агентам через `@claude` или `@codex`.
-Оба агента видят всю историю, включая реплики друг друга.
-
-```
-python -m bridge chat [опции]
-```
-
-| Опция | По умолчанию | Описание |
-|-------|-------------|----------|
-| `-o`, `--output` | авто | Путь к файлу результата (см. [Сохранение](#сохранение-результатов)) |
-| `--timeout` | `300` | Таймаут на одну реплику (секунды) |
-
-Пример сессии:
+Write messages addressing agents via `@claude` or `@codex`.
+Both agents see the full history, including each other's replies.
 
 ```
-  you > @claude Что думаешь о Rust?
+bridge chat [topic] [options]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `topic` | — | Optional opening message |
+| `-o`, `--output` | auto | Output file path |
+| `--timeout` | `300` | Timeout per reply (seconds) |
+| `--resume` | — | Resume a previous session (path or `latest`) |
+
+Example session:
+
+```
+  you > @claude What do you think about Rust?
   ⠹ Claude thinking... 14s
-  <ответ Claude>
+  <Claude's response>
 
-  you > @codex А ты согласен?
+  you > @codex Do you agree?
   ⠸ Codex thinking... 9s
-  <ответ Codex>
+  <Codex's response>
 
   you > exit
 ```
 
-| Команда | Действие |
-|---------|----------|
-| `@claude <текст>` | Обратиться к Claude |
-| `@codex <текст>` | Обратиться к Codex |
-| `<текст>` (без @) | Ответит последний адресат |
-| `exit` / `quit` | Завершить и сохранить |
-| `Ctrl+C` | Завершить и сохранить |
+| Command | Action |
+|---------|--------|
+| `@claude <text>` | Address Claude |
+| `@codex <text>` | Address Codex |
+| `<text>` (no @) | Last addressed agent responds |
+| `/file <path>` | Attach a file to context |
+| `/tree` | Show project structure |
+| `exit` / `quit` | Save and exit |
+| `Esc` | Stop agent mid-response |
 
-## Сохранение результатов
+#### Agent capabilities in chat
 
-Результаты сохраняются в папку `results/` с разделением по режимам:
+- **Claude** — text-only mode. Proposes file changes via `[FILE: path]` blocks, applied after user confirmation.
+- **Codex** — full filesystem access. Can read, create, and edit files directly.
+
+## Saving results
+
+Results are saved to `results/` by mode:
 
 ```
 results/
-  auto/     — диалоги между агентами
-  chat/     — сессии с участием пользователя
+  auto/     — agent-to-agent dialogues
+  chat/     — user-directed sessions
 ```
 
-**Авто-именование**: после завершения диалога Claude генерирует
-краткое описание разговора из 3-5 слов, которое становится именем файла:
+**Auto-naming**: Claude generates a 3-5 word summary as the filename.
 
-```
-results/auto/tdd-misapplication-debate-and-analysis.md
-results/auto/functional-programming-toolkit-vs-ideology.md
-results/chat/rust-vs-go-backend-comparison.md
-```
+**Crash protection**: intermediate data is written to `.in-progress.md` + `.in-progress.json`. In `auto` mode, saved after every reply.
 
-При совпадении имён к файлу добавляется timestamp-суффикс.
+**Sessions**: each session is saved as markdown + JSON. JSON is used for `--resume`.
 
-**Ручное имя**: флаг `-o` сохраняет в указанный путь вместо `results/`:
+## Streaming output
 
-```bash
-python -m bridge auto "тема" -o my-custom-name.md
-```
+- Both agents stream responses in real time
+- Claude thinking blocks and Codex reasoning shown in italics
+- Codex command execution shown with abbreviated output
+- Context window usage bar displayed after each response
+- Automatic history compaction at 100% context usage
 
-**Crash protection**: во время диалога промежуточные данные пишутся
-в `results/{mode}/.in-progress.md`. При нормальном завершении
-этот файл удаляется и создаётся финальный.
-
-## Принцип работы
-
-```
-                     bridge
-                       |
-          +------------+------------+
-          |                         |
-     auto mode                 chat mode
-          |                         |
-    for each round:           while user input:
-          |                         |
-   build prompt               parse @target
-   with history               build prompt
-          |                    with history
-          v                         |
-  +-------+-------+                v
-  |               |         +------+------+
-  v               v         v             v
-claude -p      codex exec  claude -p   codex exec
-(stream-json)  (--json)    (stream-json) (--json)
-  |               |         |             |
-  v               v         v             v
-parse JSONL    parse JSONL  parse JSONL  parse JSONL
-  |               |         |             |
-  v               v         v             v
-  +-------+-------+         +------+------+
-          |                         |
-     print stream              print stream
-          |                         |
-     summarize &               summarize &
-     save to                   save to
-     results/auto/             results/chat/
-```
-
-### Потоковый вывод
-
-Оба агента стримят ответ в реальном времени:
-
-- **Claude**: запускается как `claude -p --output-format stream-json --verbose`.
-  Выдаёт JSONL-события. Текст извлекается из событий типа `assistant`
-  (поле `message.content[].text`).
-
-- **Codex**: запускается как `codex exec --json --skip-git-repo-check`.
-  В режиме `auto` добавляется `--ephemeral` (текстовый ответ без доступа к файлам),
-  в `chat` — `--full-auto` (полный доступ к файловой системе).
-  Промпт передаётся через stdin. Текст приходит в событиях
-  `item.completed` (поле `item.text`) или `item.streaming.delta` (поле `delta`).
-
-Пока агент думает, в терминале крутится спиннер с таймером (`⠹ Claude thinking... 14s`).
-При получении первого токена спиннер исчезает и начинается стриминг текста.
-
-### Управление историей
-
-Каждый агент получает полную историю диалога в промпте.
-Формат: `[Role]: text` для каждого сообщения.
-Это позволяет агентам ссылаться на конкретные аргументы друг друга.
-
-## Структура проекта
+## Project structure
 
 ```
 bridge/
-  bridge/
-    __init__.py     — пустой, делает директорию Python-пакетом
-    __main__.py     — точка входа, CLI, режимы auto/chat, сохранение логов
-    agents.py       — стриминг Claude и Codex через subprocess + JSONL-парсинг
-    prompts.py      — системные промпты и сборка финального промпта
-    ui.py           — Spinner с таймером, ANSI-цвета
-  results/
-    auto/           — результаты автономных диалогов
-    chat/           — результаты чат-сессий
-  docs/bridge/      — построчная документация каждого модуля
-  README.md
+  __init__.py     — package marker
+  __main__.py     — CLI entry point, auto/chat modes, session persistence
+  agents.py       — Claude and Codex streaming via subprocess + JSONL parsing
+  prompts.py      — system prompts, history trimming, compaction
+  ui.py           — Spinner with timer, ANSI colors
 ```
