@@ -1,8 +1,7 @@
 __pycache__/
 *.pyc
 *.egg-info/
-.claude/
-results/
-docs/
+results/**/.in-progress.md
+results/**/.in-progress.json
 conversation.md
 README.ru.md
