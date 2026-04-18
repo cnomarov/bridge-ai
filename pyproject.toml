@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bridge-ai"
+version = "1.0.0"
+description = "CLI orchestrator for AI-to-AI dialogue (Claude Code + OpenAI Codex)"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+include = ["bridge"]
+
+[project.scripts]
+bridge = "bridge.__main__:main"
